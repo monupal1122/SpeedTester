@@ -4,16 +4,22 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import cors from "cors";
 import testRoutes from "./routes/testRoutes.js";
+import { uploadTest } from "./controllers/uploadController.js"; // 👈 correct controller import
 
 dotenv.config();
 
 const app = express();
 const httpServer = createServer(app);
 
+// ⚡ 1. Upload route BEFORE body parsers
+app.post("/api/upload-test", uploadTest);
+
+// ⚡ 2. Middleware
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
+// ⚡ 3. Logging middleware
 export function log(message, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
     hour: "numeric",
@@ -21,14 +27,13 @@ export function log(message, source = "express") {
     second: "2-digit",
     hour12: true,
   });
-
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
-  let capturedJsonResponse = undefined;
+  let capturedJsonResponse;
 
   const originalResJson = res.json;
   res.json = function (bodyJson, ...args) {
@@ -40,10 +45,8 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        if (process.env.NODE_ENV !== "production") {
-          logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-        }
+      if (capturedJsonResponse && process.env.NODE_ENV !== "production") {
+        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
       log(logLine);
     }
@@ -52,9 +55,8 @@ app.use((req, res, next) => {
 });
 
 (async () => {
-  // Database Connection
-  const MONGODB_URI =
-    process.env.MONGODB_URI || "mongodb://localhost:27017/speedtest";
+  // Database
+  const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/speedtest";
   try {
     await mongoose.connect(MONGODB_URI);
     log("Connected to MongoDB");
@@ -63,27 +65,22 @@ app.use((req, res, next) => {
     process.exit(1);
   }
 
-  // Use the new routes
+  // Root route
   app.get("/", (req, res) => {
-  res.status(200).json({ status: "OK", service: "SpeedTester API" });
-});
+    res.status(200).json({ status: "OK", service: "SpeedTester API" });
+  });
 
+  // Other API routes
   app.use("/api", testRoutes);
 
+  // Error handler
   app.use((err, _req, res, _next) => {
-  log(err.message || "Unknown error", "error");
-  res.status(err.status || 500).json({ message: err.message || "Internal Server Error" });
-});
-
+    log(err.message || "Unknown error", "error");
+    res.status(err.status || 500).json({ message: err.message || "Internal Server Error" });
+  });
 
   const port = parseInt(process.env.PORT || "5002", 10);
-  httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-    },
-    () => {
-      log(`serving on port ${port}`);
-    }
-  );
+  httpServer.listen({ port, host: "0.0.0.0" }, () => {
+    log(`serving on port ${port}`);
+  });
 })();

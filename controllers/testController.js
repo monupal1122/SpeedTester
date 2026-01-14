@@ -37,21 +37,29 @@ export const downloadTest = (req, res) => {
 };
 
 export const uploadTest = (req, res) => {
-    let sizeReceived = 0;
-    req.on('data', (chunk) => {
-        sizeReceived += chunk.length;
+  let bytes = 0;
+  const start = Date.now();
+
+  req.on("data", chunk => {
+    bytes += chunk.length;
+  });
+
+  req.on("end", () => {
+    const durationSec = (Date.now() - start) / 1000;
+    const mbps = (bytes * 8) / (durationSec * 1024 * 1024);
+
+    res.json({
+      bytesReceived: bytes,
+      uploadMbps: Number(mbps.toFixed(2)),
     });
-    req.on('end', () => {
-        // Add delay to simulate processing time
-        setTimeout(() => {
-            res.json({ sizeReceived });
-        }, 2000); // 2 second delay
-    });
-    req.on('error', (err) => {
-        console.error("Upload error:", err);
-        res.status(500).json({ message: "Upload failed" });
-    });
+  });
+
+  req.on("error", err => {
+    console.error("Upload error:", err);
+    res.status(500).json({ message: "Upload failed" });
+  });
 };
+
 
 export const saveResult = async (req, res) => {
     try {
