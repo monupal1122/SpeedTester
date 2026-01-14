@@ -41,7 +41,9 @@ app.use((req, res, next) => {
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        if (process.env.NODE_ENV !== "production") {
+          logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        }
       }
       log(logLine);
     }
@@ -51,22 +53,28 @@ app.use((req, res, next) => {
 
 (async () => {
   // Database Connection
-  const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/speedtest";
+  const MONGODB_URI =
+    process.env.MONGODB_URI || "mongodb://localhost:27017/speedtest";
   try {
     await mongoose.connect(MONGODB_URI);
     log("Connected to MongoDB");
   } catch (err) {
     log(`MongoDB connection error: ${err.message}`, "error");
+    process.exit(1);
   }
 
   // Use the new routes
+  app.get("/", (req, res) => {
+  res.status(200).json({ status: "OK", service: "SpeedTester API" });
+});
+
   app.use("/api", testRoutes);
 
   app.use((err, _req, res, _next) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
-    res.status(status).json({ message });
-  });
+  log(err.message || "Unknown error", "error");
+  res.status(err.status || 500).json({ message: err.message || "Internal Server Error" });
+});
+
 
   const port = parseInt(process.env.PORT || "5002", 10);
   httpServer.listen(
@@ -76,6 +84,6 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
-    },
+    }
   );
 })();
