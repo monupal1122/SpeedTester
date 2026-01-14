@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import dotenv from "dotenv";
 import cors from "cors";
 import testRoutes from "./routes/testRoutes.js";
-import { uploadTest } from "./controllers/uploadController.js"; // 👈 correct controller import
+import { uploadTest } from "./controllers/testController.js"; // 👈 correct controller import
 
 dotenv.config();
 
